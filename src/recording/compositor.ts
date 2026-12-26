@@ -1,0 +1,71 @@
+/** Builds the picture that goes to air. Menus, cursors and toolbars never touch this canvas. */
+import type { ShowConfig } from '../core/settings';
+import { clamp, lerp, smooth } from '../core/util';
+import { cam } from './mic';
+import type { Shot } from './director';
+export const THEMES = { wood: { a: '#4a2c17', b: '#f6e7c1', c: '#f2a21b' }, forest: { a: '#12382a', b: '#f6e7c1', c: '#e3b34a' }, sunset: { a: '#7c2f35', b: '#fff0d2', c: '#f7a83b' }, minimal: { a: '#17130f', b: '#fff8e8', c: '#d9c9a4' } } as const;
+export type Phase = 'standby' | 'titles' | 'show' | 'finale' | 'credits' | 'black';
+export interface FrameSource { /** draw a live camera into the given 2D context */ shot(ctx: CanvasRenderingContext2D, s: Shot, w: number, h: number, t: number): void; art?: CanvasImageSource; logo?: CanvasImageSource; painting?: () => CanvasImageSource | null; }
+export const TITLE_SEC = 6.5, FINALE_SEC = 7, CREDIT_SEC = 9;
+
+export class Compositor {
+  canvas = document.createElement('canvas'); ctx: CanvasRenderingContext2D; phase: Phase = 'standby'; private phaseT = 0; private t = 0; private last?: Shot; private prev = document.createElement('canvas'); private fade = 1; private grain: HTMLCanvasElement[] = []; private lt?: { a: string; b: string; t: number; d: number }; title = ''; dedication = ''; private lines?: HTMLCanvasElement; private vig?: CanvasGradient; onPhase?: (p: Phase) => void;
+  constructor(public cfg: ShowConfig, public w: number, public h: number, public src: FrameSource) { this.canvas.width = this.prev.width = w; this.canvas.height = this.prev.height = h; this.ctx = this.canvas.getContext('2d', { alpha: false })!; this.makeGrain(); this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, w, h); }
+  setPhase(p: Phase) { this.phase = p; this.phaseT = 0; this.onPhase?.(p); }
+  lowerThird(a: string, b: string, d = 6) { this.lt = { a, b, t: 0, d }; }
+  get S() { return Math.min(this.w, this.h) / 720; }
+  frame(dt: number, shot: Shot) {
+    const { ctx: c, w, h } = this; this.t += dt; this.phaseT += dt; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    if (this.phase === 'black' || this.phase === 'standby') { c.fillStyle = '#0c0907'; c.fillRect(0, 0, w, h); if (this.phase === 'standby') this.standby(); }
+    else if (this.phase === 'titles') { this.titles(this.phaseT); if (this.phaseT > TITLE_SEC) { this.snap(); this.setPhase('show'); this.last = undefined; if (this.cfg.lowerThirds) this.lowerThird(this.cfg.host || 'Your host', this.title, 6.5); } }
+    else if (this.phase === 'credits') { this.credits(this.phaseT); }
+    else {
+      if (this.last !== shot) { if (this.last !== undefined) this.snap(); this.last = shot; this.fade = 0; }
+      this.src.shot(c, shot, w, h, this.t); c.setTransform(1, 0, 0, 1, 0, 0); this.fade = Math.min(1, this.fade + dt / 0.55); if (this.fade < 1) { c.globalAlpha = 1 - smooth(0, 1, this.fade); c.drawImage(this.prev, 0, 0); c.globalAlpha = 1; }
+      if (this.cfg.webcam === 'pip' && cam.on && shot !== 5) this.pip(); this.overlays(dt);
+    }
+    this.filter();
+  }
+  private snap() { this.prev.getContext('2d')!.drawImage(this.canvas, 0, 0); }
+  private font(px: number, disp = true) { this.ctx.font = disp ? `400 ${px}px Caprasimo, Georgia, serif` : `600 ${px}px Cabin, system-ui, sans-serif`; }
+  private cover(img: CanvasImageSource, x: number, y: number, w: number, h: number, zoom = 1, fx = 0.5, fy = 0.5) { const iw = (img as HTMLImageElement).naturalWidth || (img as HTMLVideoElement).videoWidth || (img as HTMLCanvasElement).width, ih = (img as HTMLImageElement).naturalHeight || (img as HTMLVideoElement).videoHeight || (img as HTMLCanvasElement).height; if (!iw) return; const s = Math.max(w / iw, h / ih) * zoom, sw = w / s, sh = h / s; this.ctx.drawImage(img, (iw - sw) * fx, (ih - sh) * fy, sw, sh, x, y, w, h); }
+  drawHost(img: CanvasImageSource) { this.cover(img, 0, 0, this.w, this.h); }
+  private pip() { const { ctx: c, S } = this, r = 78 * S, x = this.w - r - 34 * S, y = this.h - r - 34 * S; c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.clip(); this.cover(cam.video!, x - r, y - r, r * 2, r * 2); c.restore(); c.lineWidth = 5 * S; c.strokeStyle = THEMES[this.cfg.graphics].b; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); }
+  private fit(txt: string, max: number, px: number, disp = true) { this.font(px, disp); const w = this.ctx.measureText(txt).width; if (w > max) this.font((px * max) / w, disp); }
+  private wrap(txt: string, max: number): string[] { const o: string[] = []; for (const para of txt.split('\n')) { let l = ''; for (const wd of para.split(' ')) { const n = l ? l + ' ' + wd : wd; if (this.ctx.measureText(n).width > max && l) { o.push(l); l = wd; } else l = n; } o.push(l); } return o; }
+  private overlays(dt: number) {
+    const { ctx: c, S, w, h } = this, T = THEMES[this.cfg.graphics];
+    if (this.lt) { const l = this.lt; l.t += dt; const k = smooth(0, 0.5, l.t) * (1 - smooth(l.d - 0.5, l.d, l.t)); if (l.t > l.d) this.lt = undefined; else if (k > 0) {
+      c.save(); const px = 36 * S, sub = 22 * S; this.font(px); const wa = c.measureText(l.a).width; this.font(sub, false); const bw = Math.min(w - 80 * S, Math.max(wa, c.measureText(l.b).width) + 56 * S), x = 44 * S - (1 - k) * (bw + 60 * S), bh = l.b ? 92 * S : 62 * S, y = h - bh - 46 * S;
+      c.fillStyle = T.a; this.brushBar(x, y, bw, bh); c.fillStyle = T.c; this.brushBar(x, y + bh - 7 * S, bw * k, 7 * S); c.fillStyle = T.b; c.textBaseline = 'alphabetic'; this.fit(l.a, bw - 44 * S, px); c.fillText(l.a, x + 24 * S, y + 43 * S); if (l.b) { this.fit(l.b, bw - 44 * S, sub, false); c.fillText(l.b, x + 25 * S, y + 72 * S); } c.restore(); } }
+    if (this.cfg.bug && this.src.logo) { c.globalAlpha = 0.55; const lw = 104 * S; c.drawImage(this.src.logo, w - lw - 26 * S, 22 * S, lw, lw * 0.667); c.globalAlpha = 1; }
+  }
+  /** A slab with slightly ragged, hand-painted ends. */
+  private brushBar(x: number, y: number, w: number, h: number) { const c = this.ctx; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); for (let i = 0; i <= 8; i++) c.lineTo(x + w + (Math.sin(i * 12.9) * 0.5 + 0.5) * h * 0.18, y + (h * i) / 8); c.lineTo(x, y + h); for (let i = 8; i >= 0; i--) c.lineTo(x - (Math.sin(i * 7.7) * 0.5 + 0.5) * h * 0.08, y + (h * i) / 8); c.closePath(); c.fill(); }
+  private showName(cx: number, cy: number, k: number, max: number) { const { ctx: c, S } = this, T = THEMES[this.cfg.graphics]; if (/^happy little studio$/i.test(this.cfg.show.trim()) && this.src.logo) { const lw = Math.min(max, 560 * S), lh = lw * 0.667; c.globalAlpha = k; c.drawImage(this.src.logo, cx - lw / 2, cy - lh / 2, lw, lh); c.globalAlpha = 1; return lh / 2; } c.globalAlpha = k; this.font(78 * S); const lines = this.wrap(this.cfg.show || 'My Painting Show', max); c.textAlign = 'center'; c.fillStyle = T.b; c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowOffsetY = 4 * S; c.shadowBlur = 0; lines.forEach((l, i) => { this.fit(l, max, 78 * S); c.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * 82 * S + 24 * S); }); c.shadowColor = 'transparent'; c.globalAlpha = 1; return lines.length * 44 * S; }
+  private subtitle(cy: number, k: number) { const { ctx: c, S, w } = this, T = THEMES[this.cfg.graphics]; c.globalAlpha = k; c.textAlign = 'center'; c.fillStyle = T.b; this.font(30 * S, false); if (this.cfg.host) c.fillText(`With ${this.cfg.host}`, w / 2, cy); this.font(23 * S, false); c.fillStyle = T.c; c.fillText(`Season ${this.cfg.season}, Episode ${this.cfg.episode}`, w / 2, cy + 38 * S); c.fillStyle = T.b; this.fit(`“${this.title}”`, w * 0.86, 36 * S); c.fillText(`“${this.title}”`, w / 2, cy + 84 * S); if (this.dedication) { this.font(20 * S, false); c.fillText(this.dedication, w / 2, cy + 120 * S); } c.globalAlpha = 1; c.textAlign = 'left'; }
+  private titles(t: number) {
+    const { ctx: c, w, h, S } = this, T = THEMES[this.cfg.graphics]; const out = 1 - smooth(TITLE_SEC - 0.5, TITLE_SEC, t); c.fillStyle = '#0c0907'; c.fillRect(0, 0, w, h);
+    if (this.cfg.intro === 'tape' && t < 1) { const col = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0']; col.forEach((k, i) => { c.fillStyle = k; c.fillRect((w * i) / 7, 0, w / 7 + 1, h); }); c.fillStyle = '#101010'; c.fillRect(w * 0.3, h * 0.44, w * 0.4, h * 0.12); c.fillStyle = '#eee'; c.textAlign = 'center'; this.font(26 * S, false); c.fillText('PLEASE STAND BY', w / 2, h * 0.5 + 9 * S); c.textAlign = 'left'; return; }
+    if (this.cfg.intro === 'sunrise') { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#31436e'); g.addColorStop(0.55, '#d9775b'); g.addColorStop(1, '#f5c46a'); c.fillStyle = g; c.fillRect(0, 0, w, h); const sy = lerp(h * 0.95, h * 0.5, smooth(0, 4, t)); const rg = c.createRadialGradient(w / 2, sy, 10, w / 2, sy, 420 * S); rg.addColorStop(0, 'rgba(255,240,190,1)'); rg.addColorStop(0.18, 'rgba(255,214,130,.75)'); rg.addColorStop(1, 'rgba(255,180,90,0)'); c.fillStyle = rg; c.fillRect(0, 0, w, h); ['#5b4a72', '#3b3f58', '#1c3a31', '#0f2219'].forEach((k, i) => { c.fillStyle = k; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 14) c.lineTo(x, h * (0.66 + i * 0.075) - Math.sin(x / (150 * S + i * 40) + i * 2 + t * 0.03 * i) * (46 - i * 6) * S - Math.abs(Math.sin(x / (47 * S) + i)) * (i === 0 ? 46 : 12) * S); c.lineTo(w, h); c.fill(); }); }
+    else if (this.cfg.intro === 'card') { c.fillStyle = T.a; c.fillRect(0, 0, w, h); c.strokeStyle = T.c; c.lineWidth = 6 * S; c.strokeRect(34 * S, 34 * S, w - 68 * S, h - 68 * S); c.lineWidth = 2 * S; c.strokeRect(48 * S, 48 * S, w - 96 * S, h - 96 * S); }
+    else if (this.src.art) { this.cover(this.src.art, 0, 0, w, h, 1.04 + t * 0.012, 0.62, 0.5); c.fillStyle = 'rgba(16,10,5,.52)'; c.fillRect(0, 0, w, h); }
+    if (this.cfg.intro === 'brush') { const cols = [T.a, '#2d7f86', '#e6694f', T.c, T.a]; c.save(); c.translate(w / 2, h * 0.44); c.rotate(-0.05); cols.forEach((k, i) => { const p = smooth(0.1 + i * 0.16, 1 + i * 0.16, t), L = w * 1.3, y = (i - 2) * 74 * S; c.fillStyle = k; c.globalAlpha = i === 0 || i === 4 ? 0.95 : 0.88; if (p > 0) this.brushBar(i % 2 ? L / 2 - L * p : -L / 2, y - 40 * S, L * p, 82 * S); }); c.restore(); c.globalAlpha = 1; }
+    const k = smooth(0.7, 1.7, t) * out; this.showName(w / 2, h * 0.4, k, w * 0.84); this.subtitle(h * 0.72, smooth(1.6, 2.5, t) * out); if (out < 1) { c.globalAlpha = 1 - out; c.fillStyle = '#0c0907'; c.fillRect(0, 0, w, h); c.globalAlpha = 1; } if (t < 0.4) { c.globalAlpha = 1 - t / 0.4; c.fillStyle = '#0c0907'; c.fillRect(0, 0, w, h); c.globalAlpha = 1; }
+  }
+  private credits(t: number) {
+    const { ctx: c, w, h, S } = this, T = THEMES[this.cfg.graphics]; const p = this.src.painting?.(); c.fillStyle = '#0c0907'; c.fillRect(0, 0, w, h); if (p) { c.globalAlpha = smooth(0, 1, t); this.cover(p, 0, 0, w, h, 1.1 - t * 0.008); c.globalAlpha = 1; } c.fillStyle = `rgba(14,9,5,${0.66 * smooth(0, 1.2, t)})`; c.fillRect(0, 0, w, h);
+    c.textAlign = 'center'; c.fillStyle = T.b; const txt = this.cfg.credits.replaceAll('{host}', this.cfg.host || 'your host').replaceAll('{title}', this.title).replaceAll('{show}', this.cfg.show); this.font(30 * S, false); const ls = [this.cfg.show, `“${this.title}”`, '', ...this.wrap(txt, w * 0.8), ...(this.dedication ? ['', this.dedication] : [])], lh = 48 * S, y0 = lerp(h * 0.92, h * 0.5 - (ls.length * lh) / 2, smooth(0, CREDIT_SEC * 0.6, t)); ls.forEach((l, i) => { if (i < 2) { c.fillStyle = i ? T.b : T.c; this.fit(l, w * 0.84, (i ? 34 : 46) * S); } else { c.fillStyle = T.b; this.font(26 * S, false); } c.globalAlpha = smooth(0.4 + i * 0.12, 1.2 + i * 0.12, t); c.fillText(l, w / 2, y0 + i * lh); }); c.globalAlpha = 1; c.textAlign = 'left'; const o = smooth(CREDIT_SEC - 1, CREDIT_SEC, t); if (o > 0) { c.fillStyle = `rgba(0,0,0,${o})`; c.fillRect(0, 0, w, h); }
+  }
+  private standby() { const { ctx: c, w, h, S } = this; if (this.src.art) { this.cover(this.src.art, 0, 0, w, h, 1.05, 0.62); c.fillStyle = 'rgba(12,8,4,.6)'; c.fillRect(0, 0, w, h); } c.fillStyle = '#f6e7c1'; c.textAlign = 'center'; this.font(44 * S); c.fillText('Coming up next', w / 2, h / 2); c.textAlign = 'left'; }
+  private makeGrain() { for (let k = 0; k < 4; k++) { const g = document.createElement('canvas'); g.width = g.height = 192; const x = g.getContext('2d')!, d = x.createImageData(192, 192); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (Math.random() - 0.5) * 120; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 26; } x.putImageData(d, 0, 0); this.grain.push(g); } }
+  private filter() {
+    const f = this.cfg.filter, { ctx: c, w, h } = this; if (f === 'none') return;
+    if (f === 'mono') { c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; }
+    if (f === 'kodak' || f === 'broadcast' || f === 'vhs') { c.globalCompositeOperation = 'soft-light'; c.fillStyle = f === 'kodak' ? 'rgba(255,176,84,.34)' : f === 'vhs' ? 'rgba(120,150,255,.16)' : 'rgba(255,196,130,.2)'; c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'source-over'; }
+    if (f === 'vhs' || f === 'broadcast') { if (!this.lines) { this.lines = document.createElement('canvas'); this.lines.width = 4; this.lines.height = 4; const x = this.lines.getContext('2d')!; x.fillStyle = 'rgba(0,0,0,.16)'; x.fillRect(0, 0, 4, 2); } c.globalAlpha = f === 'vhs' ? 0.9 : 0.4; c.fillStyle = c.createPattern(this.lines, 'repeat')!; c.fillRect(0, 0, w, h); c.globalAlpha = 1; if (f === 'vhs') { const y = (this.t * 60) % (h * 1.6); c.globalAlpha = 0.5; c.drawImage(this.canvas, 0, y, w, 8, 7, y, w, 8); c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(0, y - 20, w, 34); c.globalAlpha = 1; } }
+    c.globalAlpha = f === 'vhs' ? 0.75 : 0.5; c.fillStyle = c.createPattern(this.grain[Math.floor(this.t * 12) % 4], 'repeat')!; c.save(); c.scale(1.6, 1.6); c.fillRect(0, 0, w / 1.6, h / 1.6); c.restore(); c.globalAlpha = 1;
+    if (!this.vig) { this.vig = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) * 0.56); this.vig.addColorStop(0, 'rgba(0,0,0,0)'); this.vig.addColorStop(1, 'rgba(20,8,0,.42)'); } c.fillStyle = this.vig; c.fillRect(0, 0, w, h);
+  }
+}
+export { clamp };

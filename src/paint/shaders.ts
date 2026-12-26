@@ -115,7 +115,7 @@ void main(){
 }`;
 /** Fill, rinse and region loads for the reservoir. */
 export const FS_FILL = `#version 300 es
-precision highp float; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+precision highp float; precision highp sampler2D; in vec2 vUv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uB0,uB1,uTooth; uniform vec4 uK; uniform vec2 uH; uniform vec2 uReg; uniform float uKeep,uSeed;
 void main(){
   float n=texture(uTooth,vec2(vUv.x*24.+uSeed*77.,uSeed*13.)/256.*2.).b;
@@ -127,7 +127,7 @@ void main(){
 }`;
 /** Coats the surface (liquid white) or drops a squeeze of paint. */
 export const FS_COAT = `#version 300 es
-precision highp float; in vec2 vPx; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
+precision highp float; precision highp sampler2D; in vec2 vPx; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 uniform sampler2D uS0,uS1,uTooth; uniform vec2 uTexel; uniform vec4 uK; uniform vec2 uH; uniform vec3 uBlob; uniform float uKeep,uSeed; uniform float uScale;
 void main(){
   vec4 A0=texture(uS0,vPx*uTexel), A1=texture(uS1,vPx*uTexel);
@@ -149,7 +149,7 @@ vec3 kmFilm(vec4 ks, vec3 Rg){
 vec3 toSrgb(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c)); }
 `;
 export const FS_DISPLAY = `#version 300 es
-precision highp float; in vec2 vPx; out vec4 o;
+precision highp float; precision highp sampler2D; in vec2 vPx; out vec4 o;
 uniform sampler2D uS0,uS1,uDry,uTooth; uniform vec2 uTexel; uniform float uScale,uWeave,uRelief,uGloss,uWood;
 ${KM}
 float H(vec2 p){ vec2 uv=p*uTexel; float h=texture(uS1,uv).x+texture(uDry,uv).a; return h*uRelief+texture(uTooth,p/uScale/256.).r*uWeave*exp(-h*1.6); }
@@ -166,24 +166,24 @@ void main(){
 }`;
 /** Bake the wet film into the dry ground. */
 export const FS_BAKE = `#version 300 es
-precision highp float; in vec2 vPx; out vec4 o; uniform sampler2D uS0,uS1,uDry; uniform vec2 uTexel;
+precision highp float; precision highp sampler2D; in vec2 vPx; out vec4 o; uniform sampler2D uS0,uS1,uDry; uniform vec2 uTexel;
 ${KM}
 void main(){ vec2 uv=vPx*uTexel; vec4 ks=texture(uS0,uv); vec4 d=texture(uDry,uv);
  o=vec4(ks.a>1e-5?kmFilm(ks,d.rgb):d.rgb, min(d.a+texture(uS1,uv).x*.7,2.5)); }`;
 export const FS_FLAT = `#version 300 es
-precision highp float; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform vec4 uC; void main(){o0=uC;o1=vec4(0.);}`;
+precision highp float; precision highp sampler2D; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform vec4 uC; void main(){o0=uC;o1=vec4(0.);}`;
 export const FS_COPY = `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){o=texture(uT,vUv);}`;
+precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main(){o=texture(uT,vUv);}`;
 /** Half floats packed into bytes so any device can read them back quickly. */
 export const FS_PACK = `#version 300 es
-precision highp float; precision highp int; in vec2 vPx; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D uT;
+precision highp float; precision highp sampler2D; precision highp int; in vec2 vPx; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D uT;
 vec4 by(uint u){ return vec4(float(u&255u),float((u>>8)&255u),float((u>>16)&255u),float(u>>24))/255.; }
 void main(){ vec4 t=texelFetch(uT,ivec2(vPx),0); o0=by(packHalf2x16(t.xy)); o1=by(packHalf2x16(t.zw)); }`;
 export const FS_UNPACK = `#version 300 es
-precision highp float; in vec2 vPx; out vec4 o; uniform sampler2D uT,uT2; void main(){ ivec2 p=ivec2(vPx); o=vec4(texelFetch(uT,p,0).xy,texelFetch(uT2,p,0).xy); }`;
+precision highp float; precision highp sampler2D; in vec2 vPx; out vec4 o; uniform sampler2D uT,uT2; void main(){ ivec2 p=ivec2(vPx); o=vec4(texelFetch(uT,p,0).xy,texelFetch(uT2,p,0).xy); }`;
 /** Screen blit with pan/zoom. uM maps screen px to surface px. uKind 1 = palette silhouette. */
 export const FS_VIEW = `#version 300 es
-precision highp float; in vec2 vPx; in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform int uKind; uniform float uAlpha; uniform float uAspect;
+precision highp float; precision highp sampler2D; in vec2 vPx; in vec2 vUv; out vec4 o; uniform sampler2D uT; uniform int uKind; uniform float uAlpha; uniform float uAspect;
 void main(){ vec4 c=texture(uT,vUv); float a=1.;
  if(uKind==1){ vec2 p=(vUv-.5)*2.; float r=pow(abs(p.x),2.7)+pow(abs(p.y),2.7); a=smoothstep(1.,.985,r);
    vec2 h=(vUv-vec2(.5,.93))*vec2(uAspect,1.); a*=smoothstep(.052,.058,length(h*vec2(.62,1.))); 
@@ -192,6 +192,6 @@ void main(){ vec4 c=texture(uT,vUv); float a=1.;
 
 /** Brush contents as colour + fill level, for the on-screen brush. */
 export const FS_RESVIEW = `#version 300 es
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uB0,uB1; uniform float uCap;
+precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 o; uniform sampler2D uB0,uB1; uniform float uCap;
 ${KM}
 void main(){ vec4 k=texture(uB0,vUv); float h=texture(uB1,vUv).x; vec3 c=kmFilm(k*vec4(1.)/max(h,.02)*1.4,vec3(.55,.42,.25)); o=vec4(toSrgb(c),clamp(h/uCap,0.,1.)); }`;

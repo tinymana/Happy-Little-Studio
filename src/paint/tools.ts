@@ -19,10 +19,10 @@ export interface ToolDef {
   sound: 'bristle' | 'knife' | 'soft' | 'sponge' | 'fine';
 }
 export const TOOLS: Record<ToolId, ToolDef> = {
-  two: { id: 'two', name: 'Two-Inch Landscape Brush', key: '2" Landscape', blurb: 'Skies, water, big foliage. Criss-cross to blend.', shape: 0,
+  two: { id: 'two', name: 'Two-Inch Landscape Brush', key: '2 inch', blurb: 'Skies, water, big foliage. Criss-cross to blend.', shape: 0,
     u: 74, v: 20, follow: true, kd: 0.62, kp: 0.5, smear: 0.55, diffuse: 0.10, bristles: 46, bristleVar: 0.95, tooth: 0.55, loadHelp: 0.35, thresh: 0.3, soft: 0.55,
     maxH: 0.95, lam: 0.075, cap: 2.2, tap: 0.55, spacing: 0.34, stabil: 0, minSize: 0.35, maxSize: 2.2, cover: 0.25, streak: 0.6, level: 0.1, sound: 'bristle' },
-  one: { id: 'one', name: 'One-Inch Landscape Brush', key: '1" Landscape', blurb: 'Bushes, reflections, controlled blending.', shape: 0,
+  one: { id: 'one', name: 'One-Inch Landscape Brush', key: '1 inch', blurb: 'Bushes, reflections, controlled blending.', shape: 0,
     u: 36, v: 14, follow: true, kd: 0.68, kp: 0.45, smear: 0.5, diffuse: 0.06, bristles: 30, bristleVar: 1.05, tooth: 0.6, loadHelp: 0.35, thresh: 0.32, soft: 0.5,
     maxH: 1.05, lam: 0.07, cap: 2.2, tap: 0.6, spacing: 0.34, stabil: 0, minSize: 0.35, maxSize: 2.2, cover: 0.6, streak: 0.65, level: 0.08, sound: 'bristle' },
   fan: { id: 'fan', name: 'Fan Brush', key: 'Fan', blurb: 'Tap for evergreens and leaves, flick for grass and falls.', shape: 1,

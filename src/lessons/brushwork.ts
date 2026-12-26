@@ -78,7 +78,7 @@ export class Painter extends Hand {
   }
   /** Fan-brush evergreen, top to bottom, branches widening and drooping, then light on one side. */
   evergreen(x: number, base: number, h: number, c: Recipe = DARK_TREE, hi?: Recipe, snow?: Recipe) {
-    const lean = this.rnd(-0.015, 0.015) * h; this.use('liner', { size: clamp(h / 220, 0.7, 2.4) }).load({ vandyke: 1, black: 0.6 }, 1); this.stroke([[x + lean, base - h * 1.0], [x, base]], 700);
+    const lean = this.rnd(-0.015, 0.015) * h; this.use('liner', { size: clamp(h / 240, 0.6, 2.2) }).load(c === DARK_TREE ? { vandyke: 1, black: 0.6 } : c, 1); this.stroke([[x + lean, base - h * 1.0, 0.25], [x, base, 0.6]], 700);
     const rows = Math.round(clamp(h / 15, 12, 34)); this.use('fan', { follow: false });
     for (let i = 0; i < rows; i++) {
       const t = i / (rows - 1), y = base - h * (1 - t * 0.97), half = h * (0.008 + 0.215 * Math.pow(t, 1.08)) * this.rnd(0.6, 1.16), cx = x + lean * (1 - t); this.set.size = clamp(half / 52, 0.2, 1.05); if (i % 2 === 0) this.load(c, 1);
@@ -91,7 +91,7 @@ export class Painter extends Hand {
   }
   trunk(x: number, y0: number, y1: number, w: number, c: Recipe = { vandyke: 2, black: 1 }, hi?: Recipe, bend = 0) {
     this.use('filbert', { size: clamp(w / 24, 0.3, 3), follow: true }).load(c, 1); const m = (y0 + y1) / 2; this.stroke([[x + bend, y0, 0.35], [x + bend * 0.3 + this.rnd(-4, 4), m, 0.5], [x, y1, 0.62]], 600); this.load(c, 1); this.stroke([[x, y1, 0.6], [x + bend * 0.3, m, 0.5]], 600);
-    if (hi) { this.use('knife', { size: clamp(w / 90, 0.2, 1), follow: false, angle: 0.1, pressure: 0.42 }).load(hi, 1); for (let y = y0 + 6; y < y1 - 10; y += w * 0.55) { const t = (y - y0) / (y1 - y0), px = lerp(x + bend, x, t) + w * 0.22; if (this.r() < 0.85) { this.load(hi, 0.9); this.stroke([[px, y], [px - w * 0.16, y + w * 0.35]], 300); } } }
+    if (hi) { this.use('knife', { size: clamp(w / 150, 0.18, 0.7), follow: false, angle: 0.05, pressure: 0.4 }); for (let y = y0 + 4; y < y1 - w; y += w * this.rnd(0.9, 1.7)) { const t = (y - y0) / (y1 - y0); this.load(hi, 0.9); this.set.angle = this.rnd(-0.15, 0.2); const px = lerp(x + bend, x, t) + w * this.rnd(0.12, 0.3); this.stroke([[px, y], [px + this.rnd(-2, 2), y + w * this.rnd(0.7, 1.5)]], 340); } }
     return this;
   }
   branch(x: number, y: number, a: number, L: number, c: Recipe = { vandyke: 2, black: 1, thinner: 0.7 }, d = 0) {
@@ -162,7 +162,7 @@ export class Painter extends Hand {
   }
   /** Smooth a hand-plotted lane so it bends instead of kinking. */
   lane(p: [number, number, number][], n = 26): [number, number, number][] { const o: [number, number, number][] = [], at = (i: number) => p[clamp(i, 0, p.length - 1)]; for (let k = 0; k <= n; k++) { const f = (k / n) * (p.length - 1), i = Math.min(p.length - 2, Math.floor(f)), t = f - i; o.push([0, 1, 2].map((j) => { const [a, b, c, d] = [at(i - 1)[j], at(i)[j], at(i + 1)[j], at(i + 2)[j]]; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }) as [number, number, number]); } return o; }
-  path(raw: [number, number, number][], c: Recipe, hi: Recipe) { const pts = this.lane(raw, 14); for (let i = 0; i < pts.length - 1; i++) for (let t = 0; t < 1; t += 0.5) { const x = lerp(pts[i][0], pts[i + 1][0], t), y = lerp(pts[i][1], pts[i + 1][1], t), w = lerp(pts[i][2], pts[i + 1][2], t); this.use('knife', { follow: false, angle: Math.PI / 2, size: 0.3, pressure: 0.6 }).load(c, 1); this.stroke([[x - w / 2, y], [x + w / 2, y + this.rnd(-3, 3)]], 600); if (this.r() < 0.8) { this.set.pressure = 0.42; this.load(hi, 0.8); this.stroke([[x - w * 0.3, y + 4], [x + w * 0.4, y + 4]], 500); } } return this; }
+  path(raw: [number, number, number][], c: Recipe, hi: Recipe) { const pts = this.lane(raw, 14); for (let i = 0; i < pts.length - 1; i++) for (let t = 0; t < 1; t += 0.34) { const x = lerp(pts[i][0], pts[i + 1][0], t), y = lerp(pts[i][1], pts[i + 1][1], t), w = lerp(pts[i][2], pts[i + 1][2], t); this.use('one', { follow: false, angle: Math.PI / 2, size: clamp(0.24 + w / 420, 0.24, 0.8) }).load(c, 0.8); this.stroke([[x - w / 2, y], [x + w / 2, y + this.rnd(-3, 3)]], 700); if (this.r() < 0.55) { this.load(hi, 0.45); this.set.size *= 0.6; const o = this.rnd(-0.3, 0.1) * w; this.stroke([[x + o, y + 3, 0.35], [x + o + w * this.rnd(0.2, 0.5), y + 3 + this.rnd(-2, 2), 0.3]], 600); } } return this; }
   stars(n: number, y1: number, c: Recipe = 'white') { this.use('liner'); for (let i = 0; i < n; i++) { if (i % 6 === 0) this.load(c, 1); this.set.size = this.rnd(0.5, 1.15); this.tap(this.rnd(10, this.W - 10), this.rnd(8, y1) * this.rnd(0.4, 1), this.rnd(0.4, 0.7)); } return this; }
   snowGround(r: Ridge, base: number, shade: Recipe = { white: 9, prussian: 0.45, alizarin: 0.15 }) {
     this.use('two', { size: 0.7, follow: false }); for (let k = 0; ; k++) { const off = 14 + k * 34; let any = false; for (let x = -10, i = 0; x < this.W + 40; x += 92, i++) { const y = r(x) + off; if (y > base + 20) continue; any = true; if (i % 2 === 0) this.load(this.r() < 0.34 ? shade : 'white', 0.75); const s = Math.atan2(r(x + 60) - r(x - 60), 120); this.set.angle = s + Math.PI / 2; this.stroke([[x - 60, r(x - 60) + off, 0.5], [x + 70, r(x + 70) + off, 0.45]], 900); } if (!any) break; } return this;

@@ -37,13 +37,13 @@ export interface Dab {
 
 export class PaintEngine {
   core: GLCore; tooth: Tex; private scratch0?: Tex; private scratch1?: Tex; private sw = 0; private sh = 0;
-  private pDab: Program; private pBrush: Program; private pFill: Program; private pCoat: Program; private pDisp: Program; private pBake: Program; private pFlat: Program; private pCopy: Program; private pPack: Program; private pUnpack: Program; private pView: Program;
+  private pDab: Program; private pBrush: Program; private pFill: Program; private pCoat: Program; private pDisp: Program; private pBake: Program; private pFlat: Program; private pCopy: Program; private pPack: Program; private pUnpack: Program; private pView: Program; private pRes: Program;
   dabs = 0;
   constructor(public gl: GL) {
     this.core = new GLCore(gl); const c = this.core; c.begin();
     this.pDab = c.program(S.FS_DAB); this.pBrush = c.program(S.FS_BRUSH); this.pFill = c.program(S.FS_FILL); this.pCoat = c.program(S.FS_COAT);
     this.pDisp = c.program(S.FS_DISPLAY); this.pBake = c.program(S.FS_BAKE); this.pFlat = c.program(S.FS_FLAT); this.pCopy = c.program(S.FS_COPY);
-    this.pPack = c.program(S.FS_PACK); this.pUnpack = c.program(S.FS_UNPACK); this.pView = c.program(S.FS_VIEW);
+    this.pPack = c.program(S.FS_PACK); this.pUnpack = c.program(S.FS_UNPACK); this.pView = c.program(S.FS_VIEW); this.pRes = c.program(S.FS_RESVIEW);
     this.tooth = c.tex(256, 256, 'rgba8', { repeat: true, mips: true, data: makeTooth() });
   }
   surface(w: number, h: number, unit: number, tooth = 1) { return new Surface(this.core, w, h, unit, tooth); }
@@ -107,7 +107,7 @@ export class PaintEngine {
   refresh(s: Surface): boolean {
     if (isEmpty(s.dispDirty)) return false;
     const m = 3 * s.unit + 1, d = s.dispDirty, box = clip({ x0: d.x0 - m, y0: d.y0 - m, x1: d.x1 + m, y1: d.y1 + m }, s.w, s.h);
-    this.core.draw(this.pDisp, [s.display], box, { uS0: s.s0, uS1: s.s1, uDry: s.dry, uTooth: this.tooth, uTexel: [1 / s.w, 1 / s.h], uScale: s.unit, uWeave: 0.27 * s.tooth, uRelief: s.tooth > 0.5 ? 0.85 : 0.5, uGloss: 0.28 });
+    this.core.draw(this.pDisp, [s.display], box, { uS0: s.s0, uS1: s.s1, uDry: s.dry, uTooth: this.tooth, uTexel: [1 / s.w, 1 / s.h], uScale: s.unit, uWeave: 0.27 * s.tooth, uRelief: s.tooth > 0.5 ? 0.85 : 0.5, uGloss: 0.28, uWood: s.tooth > 0.5 ? 0 : 1 });
     s.dispDirty = emptyRect(); s.mipsDirty = true; return true;
   }
   mips(s: Surface) { if (!s.mipsDirty) return; const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, s.display.t); gl.generateMipmap(gl.TEXTURE_2D); s.mipsDirty = false; }
@@ -118,6 +118,15 @@ export class PaintEngine {
     this.core.draw(this.pView, null, { x0: rect.x0, y0: rect.y1, x1: rect.x1, y1: rect.y0 }, { uT: s.display, uKind: kind, uAlpha: alpha, uAspect: s.w / s.h }, size);
     gl.disable(gl.BLEND);
   }
+
+  /** Small picture of what is on the bristles: RGB + fill level in alpha. */
+  async brushPreview(r: Reservoir, cap: number): Promise<Uint8Array> { this.previewTex ??= this.core.tex(24, 6, 'rgba8'); this.begin(); this.core.draw(this.pRes, [this.previewTex], { x0: 0, y0: 0, x1: 24, y1: 6 }, { uB0: r.cur[0], uB1: r.cur[1], uCap: cap }); return this.core.readAsync(this.previewTex); }
+  private previewTex?: Tex;
+  /** Downscaled copy of the lit painting. */
+  thumb(s: Surface, w: number): { d: Uint8Array; w: number; h: number } { const h = Math.round((w * s.h) / s.w); this.begin(); this.refresh(s); this.mips(s); const t = this.core.tex(w, h, 'rgba8'); this.core.draw(this.pCopy, [t], { x0: 0, y0: 0, x1: w, y1: h }, { uT: s.display }); const d = this.core.readRGBA(t); this.core.free(t); return { d, w, h }; }
+  /** Keep the current screen as a texture so a still studio does not need re-rendering. */
+  grabScreen(t: Tex | null, w: number, h: number, sy: number): Tex { const gl = this.gl; if (!t || t.w !== w || t.h !== h) { this.core.free(t); t = this.core.tex(w, h, 'rgb8'); } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, sy, w, h); return t; }
+  blit(t: Tex, rect: Rect, size: [number, number]) { this.core.draw(this.pCopy, null, rect, { uT: t }, size); }
 
   // ---- saving -------------------------------------------------------------
   /** Exact half-float contents as bytes: [s0.xy, s0.zw, s1.xy, dry.xy, dry.zw] */

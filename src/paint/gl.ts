@@ -46,9 +46,9 @@ export class GLCore {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('Link: ' + gl.getProgramInfoLog(p));
     return new Program(gl, p);
   }
-  tex(w: number, h: number, kind: 'rgba16f' | 'rg16f' | 'rgba8', opt: { linear?: boolean; repeat?: boolean; mips?: boolean; data?: ArrayBufferView | null } = {}): Tex {
+  tex(w: number, h: number, kind: 'rgba16f' | 'rg16f' | 'rgba8' | 'rgb8', opt: { linear?: boolean; repeat?: boolean; mips?: boolean; data?: ArrayBufferView | null } = {}): Tex {
     const gl = this.gl, t = gl.createTexture()!;
-    const [i, f, ty] = kind === 'rgba16f' ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : kind === 'rg16f' ? [gl.RG16F, gl.RG, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
+    const [i, f, ty] = kind === 'rgba16f' ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : kind === 'rg16f' ? [gl.RG16F, gl.RG, gl.HALF_FLOAT] : kind === 'rgb8' ? [gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); this.unpackDefaults();
     gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, ty, (opt.data ?? null) as ArrayBufferView | null);
     const lin = opt.linear !== false, wrap = opt.repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;

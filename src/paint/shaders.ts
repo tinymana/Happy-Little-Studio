@@ -133,8 +133,8 @@ void main(){
   vec4 A0=texture(uS0,vPx*uTexel), A1=texture(uS1,vPx*uTexel);
   float a;
   if(uBlob.z>0.){ vec2 d=(vPx-uBlob.xy)/uBlob.z; float r=length(d); float an=atan(d.y,d.x);
-    float w=.82+.18*sin(an*3.+uSeed*20.+r*5.); r/=w;
-    float swirl=.85+.15*sin(r*16.-an*1.+uSeed*9.);
+    float w=.86+.07*sin(an*2.+uSeed*20.)+.05*sin(an*5.-uSeed*31.)+.03*sin(an*9.+uSeed*50.); r/=w;
+    float swirl=.84+.16*sin(length(d-vec2(.12*sin(uSeed*40.),.1*cos(uSeed*23.)))*19.+an);
     a=smoothstep(1.,.55,r)*swirl*(1.25-.55*r); }
   else { vec4 n=texture(uTooth,vPx/uScale/vec2(900.,140.)); a=.82+.36*n.b; }
   o0=A0*uKeep+uK*uH.x*a; o1=A1*uKeep+vec4(uH.x*a,uH.x*uH.y*a,0,0);
@@ -150,11 +150,12 @@ vec3 toSrgb(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-
 `;
 export const FS_DISPLAY = `#version 300 es
 precision highp float; in vec2 vPx; out vec4 o;
-uniform sampler2D uS0,uS1,uDry,uTooth; uniform vec2 uTexel; uniform float uScale,uWeave,uRelief,uGloss;
+uniform sampler2D uS0,uS1,uDry,uTooth; uniform vec2 uTexel; uniform float uScale,uWeave,uRelief,uGloss,uWood;
 ${KM}
 float H(vec2 p){ vec2 uv=p*uTexel; float h=texture(uS1,uv).x+texture(uDry,uv).a; return h*uRelief+texture(uTooth,p/uScale/256.).r*uWeave*exp(-h*1.6); }
 void main(){
   vec2 uv=vPx*uTexel; vec4 ks=texture(uS0,uv); vec4 w=texture(uS1,uv); vec4 dry=texture(uDry,uv);
+  if(uWood>.5){ float g=texture(uTooth,vPx/vec2(2600.,190.)).a*.6+texture(uTooth,vPx/vec2(1400.,36.)+.3).b*.4; dry.rgb*=mix(.42,1.05,g); }
   vec3 col=ks.a>1e-5?kmFilm(ks,dry.rgb):dry.rgb;
   float e=max(1.,uScale); vec2 g=vec2(H(vPx+vec2(e,0))-H(vPx-vec2(e,0)),H(vPx+vec2(0,e))-H(vPx-vec2(0,e)));
   vec3 n=normalize(vec3(-g*1.15,1.)); vec3 L=normalize(vec3(-.55,-.72,1.05));
@@ -188,3 +189,9 @@ void main(){ vec4 c=texture(uT,vUv); float a=1.;
    vec2 h=(vUv-vec2(.5,.93))*vec2(uAspect,1.); a*=smoothstep(.052,.058,length(h*vec2(.62,1.))); 
    c.rgb*=mix(.72,1.,smoothstep(1.,.93,r)); }
  o=vec4(c.rgb,1.)*a*uAlpha; }`;
+
+/** Brush contents as colour + fill level, for the on-screen brush. */
+export const FS_RESVIEW = `#version 300 es
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uB0,uB1; uniform float uCap;
+${KM}
+void main(){ vec4 k=texture(uB0,vUv); float h=texture(uB1,vUv).x; vec3 c=kmFilm(k*vec4(1.)/max(h,.02)*1.4,vec3(.55,.42,.25)); o=vec4(toSrgb(c),clamp(h/uCap,0.,1.)); }`;

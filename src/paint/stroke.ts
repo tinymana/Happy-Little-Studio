@@ -24,6 +24,7 @@ export class StrokeRunner {
   end() {
     if (this.done) return; this.done = true; const t = TOOLS[this.tool];
     if (this.prev && this.last) this.line(mid(this.prev, this.last), this.last);
+    if (this.moved < 6 && this.first && this.palette) { const f = this.first; for (let i = 1; i <= 7; i++) { const a = i * 1.7; this.emit(f.x + Math.cos(a) * 5, f.y + Math.sin(a) * 5, Math.max(f.p, 0.5), 0, 5, { ang: this.set.angle, dirx: -Math.sin(a), diry: Math.cos(a) }); } }
     if (this.moved < 6 && this.first && !this.palette) { if (t.tap > 0) this.flick(this.first); else if (this.dist === 0) this.press(this.first, 0.9); }
   }
   private curve(a: Node, c: Node, b: Node) {
@@ -43,7 +44,8 @@ export class StrokeRunner {
     while (at <= len) { const s = at / len; this.emit(lerp(a.x, b.x, s), lerp(a.y, b.y, s), lerp(a.p, b.p, s), lerp(a.sp, b.sp, s), step); at += step; }
     this.carry = len - (at - step);
   }
-  private half() { const t = TOOLS[this.tool], k = this.set.size; return { u: t.u * k, v: t.v * (this.tool === 'knife' ? Math.sqrt(k) : k) }; }
+  /** On the palette you work with the tip of the brush, so big brushes can still pick one pile. */
+  private half() { const t = TOOLS[this.tool], k = this.palette ? Math.max(0.35, Math.min(this.set.size, 34 / t.u, t.shape === 3 ? 3 : 9)) * (t.shape === 3 ? 1.8 : 1) : this.set.size; return { u: t.u * k, v: t.v * (this.tool === 'knife' ? Math.sqrt(k) : k) }; }
   private emit(x: number, y: number, p: number, sp: number, step: number, override?: { ang: number; dirx: number; diry: number; press?: number; sparse?: number }) {
     const t = TOOLS[this.tool], s = this.set, un = this.surf.unit, h = this.half(); this.dist += step;
     const fast = smooth(500, 3200, sp); let press = clamp(p * 2 * lerp(0.25, 1.0, s.pressure) * (0.75 / 0.625) - fast * 0.16, 0.02, 1.2);
@@ -55,7 +57,7 @@ export class StrokeRunner {
     let boost = 0, thresh = t.thresh + (override?.sparse ?? 0), soft = t.soft;
     if (this.tool === 'knife') { // leaning on the blade scrapes instead of depositing
       const lean = smooth(0.72, 1.0, press); kp = lerp(kp * 0.12, 0.96, lean); kd *= 1 - lean * 0.75; smear *= 1 + lean; thresh -= lean * 0.35; }
-    if (this.palette) { boost = this.tool === 'knife' ? 0.5 : 1; kd *= 0.35; thresh -= 0.45; }
+    if (this.palette) { boost = this.tool === 'knife' ? 0.6 : 1; kd *= this.tool === 'knife' ? 0.8 : 0.45; kp *= 0.38; smear *= 1.25; thresh -= 0.5; }
     const old = this.pos!; const d: Dab = { x0: old.x * un, y0: old.y * un, x1: x * un, y1: y * un, dirx: dx, diry: dy, step: step * un, angle: ang, u: u * un, v: v * un, press, kd: per(kd), kp: per(kp), smear: smear * un, diffuse: per(t.diffuse * bl),
       thresh, soft, bristleVar: t.bristleVar * st, cap: t.cap * lerp(0.5, 1.15, s.load), loadBoost: boost, seed: this.seed };
     if (Math.hypot(x - old.x, y - old.y) > step * 4) { d.x0 = d.x1; d.y0 = d.y1; }

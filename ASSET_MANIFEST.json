@@ -1,0 +1,93 @@
+{
+  "project": "Happy Little Studio",
+  "assets": [
+    {
+      "path": "art/logo-original.png",
+      "type": "logo",
+      "origin": "Supplied by Ian Dunn"
+    },
+    {
+      "path": "art/key-art-original.png",
+      "type": "key art",
+      "origin": "Supplied by Ian Dunn"
+    },
+    {
+      "path": "public/assets/branding/logo.webp",
+      "type": "logo",
+      "origin": "Derived from art/logo-original.png"
+    },
+    {
+      "path": "public/assets/branding/logo-small.webp",
+      "type": "logo",
+      "origin": "Derived from art/logo-original.png"
+    },
+    {
+      "path": "public/assets/branding/title-art.webp",
+      "type": "title screen art",
+      "origin": "Derived from art/key-art-original.png",
+      "note": "Replace this file to change the title screen"
+    },
+    {
+      "path": "public/assets/branding/title-art-small.webp",
+      "type": "title screen art",
+      "origin": "Derived from art/key-art-original.png"
+    },
+    {
+      "path": "public/assets/branding/og.jpg",
+      "type": "share image",
+      "origin": "Composite of the supplied logo and key art"
+    },
+    {
+      "path": "public/assets/branding/tinymana.webp",
+      "type": "studio logo",
+      "origin": "Tiny Mana Studios, copied from the capyclub repository"
+    },
+    {
+      "path": "public/assets/icons/*",
+      "type": "app icons",
+      "origin": "Composite of the supplied logo and key art"
+    },
+    {
+      "path": "public/assets/lessons/{lesson}.webp",
+      "type": "reference painting",
+      "origin": "Painted by the game engine with tools/render-lessons.mjs",
+      "note": "30 files"
+    },
+    {
+      "path": "public/assets/lessons/{lesson}-{step}.webp",
+      "type": "lesson step picture",
+      "origin": "Painted by the game engine with tools/render-lessons.mjs",
+      "note": "6 per lesson"
+    },
+    {
+      "path": "public/assets/site/air-*.webp",
+      "type": "website stills",
+      "origin": "Rendered by the in-game broadcast compositor"
+    },
+    {
+      "path": "public/assets/site/demo.webp",
+      "type": "website still",
+      "origin": "Painted by the game engine"
+    }
+  ],
+  "fonts": [
+    {
+      "name": "Caprasimo",
+      "license": "SIL Open Font License 1.1",
+      "source": "@fontsource/caprasimo"
+    },
+    {
+      "name": "Cabin",
+      "license": "SIL Open Font License 1.1",
+      "source": "@fontsource/cabin"
+    }
+  ],
+  "audio": "No audio files. Every sound and all music is synthesised in src/audio/audio.ts.",
+  "models": "No model files. All 3D geometry and surface textures are generated in src/studio.",
+  "libraries": [
+    {
+      "name": "three",
+      "license": "MIT"
+    }
+  ]
+}

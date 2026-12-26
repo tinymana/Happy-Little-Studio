@@ -107,7 +107,7 @@ void main(){
   float hb=B1.x, hc=C1.x;
   float lam=mix(1.,uLam,smoothstep(0.02,.7,hb));
   float dep=e.dep*lam, pick=e.pick*lam*(1.+uLoadBoost);
-  if(uLoadBoost>0.) pick=min(e.c*uLoadBoost*hc*.5, max(0.,uCap-hb)*.5);
+  if(uLoadBoost>0.) pick=e.c*uLoadBoost*min(hc,1.6)*(.055+.42*max(0.,1.-hb/uCap)); // on the palette even a full brush keeps trading paint, so colours fold together
   float keep=hb>1e-5?1.-min(dep/hb,.98):1.; float add=hc>1e-5?pick/hc:0.;
   vec4 r0=B0*keep+C0*add, r1=B1*keep+C1*add;
   float over=r1.x>uCap?uCap/r1.x:1.;

@@ -49,5 +49,5 @@ export const TOOL_ORDER: ToolId[] = ['two', 'one', 'fan', 'knife', 'filbert', 'l
 /** Player-adjustable settings, one set per tool. Neutral is 1 (or 0 for angle). */
 export interface ToolSettings { size: number; pressure: number; load: number; thinner: number; stiffness: number; blend: number; wetness: number; angle: number; follow: boolean; }
 export const defaultSettings = (t: ToolId): ToolSettings => ({
-  size: 1, pressure: 0.5, load: 0.8, thinner: t === 'liner' ? 0.6 : 0, stiffness: 0.5, blend: 0.5, wetness: 0.5, angle: 0, follow: TOOLS[t].follow,
+  size: 1, pressure: t === 'knife' ? 0.22 : 0.5, load: 0.8, thinner: t === 'liner' ? 0.6 : 0, stiffness: 0.5, blend: 0.5, wetness: 0.5, angle: 0, follow: TOOLS[t].follow,
 });

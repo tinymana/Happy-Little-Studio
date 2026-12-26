@@ -31,4 +31,30 @@ Status on 26 December 2026. **Done** means built and working in the test browser
 
 ## Tests that were run
 
-See the results section at the end of this file.
+All on 26 December 2026, in Chrome for Testing 159 on Linux with software graphics (no GPU).
+
+| Brief item | Result |
+| --- | --- |
+| Mixing blue and white | Passed, automated |
+| Palette mixing: blue and yellow to green, then painted | Passed, automated |
+| Convincing clouds | Passed, automated color check and by eye |
+| Evergreen branches with the fan brush | By eye, in the lesson paintings |
+| Broken snow with the palette knife | Passed, automated: light touch breaks, firm touch covers |
+| Blending without destroying texture | By eye |
+| Cleaning and reloading brushes | Passed, automated |
+| Saving, refreshing and reopening | Passed, automated, pixel comparison |
+| Replay matches the original | Passed, automated, mean difference under 0.5 of 255 |
+| Recording narration | Passed, automated, simulated microphone |
+| Recording without microphone permission | Passed, automated |
+| Playback and seeking with sound | Passed, automated; sound and picture tracks end together, sync not judged by ear |
+| Recording for 30 minutes | Passed: 30:00 episode, 99 MB, game memory steady at about 35 MB, seekable to the end |
+| Recovery after a cut-off recording | Passed, automated |
+| Exporting PNG and JPEG | Passed, automated, full canvas size checked |
+| Exporting playable video | Passed for WebM, checked with ffprobe. MP4 not tested |
+| Playing episodes back to back | Passed, automated |
+| Restoring career saves | Passed, automated |
+| Desktop and phone layouts | Checked by eye at 1366×800, 1280×800, 844×390 and 390×844 |
+| 60 FPS painting without input lag | **Not measured.** The test machine has no graphics chip |
+| Real iPhone, iPad, Apple Pencil, Safari, Firefox | **Not tested** |
+
+Unit tests: 25 passed. Browser tests: 13 passed.

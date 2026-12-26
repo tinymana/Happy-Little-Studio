@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Happy Little Studio: paint in oils, host your own TV show</title>
+<meta name="description" content="A cozy oil painting simulator where you are the artist and the host. Paint with wet, blendable oils, talk through it, and finish with your own television episode. Plays in your browser.">
+<meta name="theme-color" content="#0e2f20">
+<meta property="og:title" content="Happy Little Studio"><meta property="og:description" content="Paint a landscape. Host the show. Keep the tape."><meta property="og:type" content="website"><meta property="og:image" content="./assets/branding/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./assets/icons/favicon.png"><link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png"><link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" as="image" href="./assets/branding/title-art.webp">
+</head>
+<body>
+<header class="hero">
+  <picture><source media="(max-width:700px)" srcset="./assets/branding/title-art-small.webp"><img class="art" src="./assets/branding/title-art.webp" alt="A mountain lake painting on a wooden easel in a warm television studio" width="1672" height="941"></picture>
+  <div class="in">
+    <h1><img src="./assets/branding/logo.webp" alt="Happy Little Studio" width="1100" height="733"></h1>
+    <p>Paint a landscape. Talk your way through it. Finish with your very own television episode.</p>
+    <a class="go" href="./play/"><span>Start painting</span></a>
+    <small>Plays right here, on your phone, tablet or computer.</small>
+  </div>
+</header>
+
+<main>
+<section class="try" id="try">
+  <div class="txt">
+    <h2>Go on, touch the paint</h2>
+    <p>This is the same wet oil paint that’s in the game. The sky is still slick, so white drags into cloud. Press the knife lightly and it breaks like snow.</p>
+  </div>
+  <div class="easel"><div class="cv"><img src="./assets/site/demo.webp" alt="" width="1024" height="768" loading="lazy"><canvas id="demo" aria-label="A small wet canvas you can paint on"></canvas><button id="demo-start" type="button">Hand me a brush</button></div>
+    <div class="bar" id="demo-bar" hidden></div></div>
+</section>
+
+<section class="listing">
+  <h2>What’s on</h2>
+  <dl>
+    <div><dt>Free Paint</dt><dd>Five minutes or five hours. Unlimited canvas, no goals, nobody keeping score.</dd></div>
+    <div><dt>Host a Show</dt><dd>Name your program, step up to the easel and go on air. Your voice, your painting, opening titles, five cameras and closing credits, all in one video you keep.</dd></div>
+    <div><dt>Career</dt><dd>Start on Channel 41 with $500 and twenty-five viewers. Answer their letters, sign better contracts, move into better studios. It never judges how you paint.</dd></div>
+    <div><dt>Paint Along</dt><dd>Thirty lessons, from a first mountain sunrise to a steam train on a trestle. Every reference picture was painted with the brushes you’ll be holding.</dd></div>
+    <div><dt>Daily Canvas</dt><dd>One prompt a day, the same for everybody. Today’s is <b id="today">waiting for you</b>.</dd></div>
+    <div><dt>Relax</dt><dd>Hide everything but the canvas. Let it rain on the window.</dd></div>
+  </dl>
+</section>
+
+<section class="air">
+  <div class="set"><img id="film" src="./assets/site/air-title.webp" alt="Opening titles of an episode" width="1280" height="720"></div>
+  <div class="txt">
+    <h2>You’re on in five</h2>
+    <p>Tap Record and the countdown starts. While you paint, an automatic director cuts between your canvas, your palette, the whole studio and you.</p>
+    <div class="cams" role="group" aria-label="Choose a camera"></div>
+  </div>
+</section>
+
+<section class="wall">
+  <h2>Thirty places to paint your way to</h2>
+  <div class="strip" id="strip" tabindex="0" aria-label="Lesson paintings, scroll sideways"></div>
+</section>
+
+<section class="tools">
+  <h2>Eight tools, and every one behaves like itself</h2>
+  <ul id="tools"></ul>
+</section>
+
+<section class="last">
+  <h2>The canvas is wet. Come on in.</h2>
+  <a class="go" href="./play/"><span>Start painting</span></a>
+  <p>No account and nothing to install. Your paintings, your voice and your episodes stay on your own device.</p>
+</section>
+</main>
+<footer><img src="./assets/branding/tinymana.webp" alt="Tiny Mana Studios" width="600" height="154"><p>Happy Little Studio is an original game by Tiny Mana Studios.</p></footer>
+<script type="module" src="/src/site/site.ts"></script>
+</body>
+</html>

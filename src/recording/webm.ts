@@ -13,7 +13,7 @@ const el = (id: number, body: ArrayLike<number>) => [...idBytes(id), ...size8(bo
 const uint = (id: number, n: number) => [...idBytes(id), 0x88, ...be(n, 8)];
 const f64 = (id: number, v: number) => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, v); return [...idBytes(id), 0x88, ...b]; };
 
-export interface WebmIndex { clusters: { pos: number; time: number }[]; info?: Uint8Array; tracks?: Uint8Array; ebml?: Uint8Array; firstCluster: number; lastTime: number; scale: number; end: number; }
+export interface WebmIndex { clusters: { pos: number; time: number; body: number; sized: boolean }[]; info?: Uint8Array; tracks?: Uint8Array; ebml?: Uint8Array; firstCluster: number; lastTime: number; scale: number; end: number; }
 export async function scanWebm(blob: Blob): Promise<WebmIndex> {
   let win = new Uint8Array(0), base = 0; const W = 1 << 20;
   const need = async (p: number, n: number) => { if (p < base || p + n > base + win.length) { base = p; win = new Uint8Array(await blob.slice(p, p + Math.max(W, n)).arrayBuffer()); } return p - base; };
@@ -21,7 +21,7 @@ export async function scanWebm(blob: Blob): Promise<WebmIndex> {
   while (p < blob.size - 4) {
     const o = await need(p, 16); const [id, il] = vint(win, o, true); if (!il || Number.isNaN(id)) break; const [sz, sl] = vint(win, o + il, false); if (!sl) break; const body = p + il + sl;
     if (id === ID.Segment) { p = body; continue; }
-    if (id === ID.Cluster) { if (!out.clusters.length) out.firstCluster = p; out.clusters.push({ pos: p, time: 0 }); inCluster = true; p = body; continue; }
+    if (id === ID.Cluster) { if (!out.clusters.length) out.firstCluster = p; out.clusters.push({ pos: p, time: 0, body, sized: sz !== UNKNOWN }); inCluster = true; p = body; continue; }
     if (sz === UNKNOWN || body + sz > blob.size) { out.end = p; break; }
     if (inCluster && id === ID.Timecode) { const q = await need(body, sz); ct = 0; for (let i = 0; i < sz; i++) ct = ct * 256 + win[q + i]; out.clusters[out.clusters.length - 1].time = ct; }
     else if (inCluster && id === ID.SimpleBlock) { const q = await need(body, 4), [, tl] = vint(win, q, false); const rel = ((win[q + tl] << 8) | win[q + tl + 1]) << 16 >> 16; out.lastTime = Math.max(out.lastTime, ct + rel); }
@@ -35,8 +35,8 @@ export async function makeSeekable(blob: Blob): Promise<Blob> {
   const info: number[] = []; let p = 0; const d = x.info; while (p < d.length) { const [id, il] = vint(d, p, true), [sz, sl] = vint(d, p + il, false); if (!il || !sl) break; if (id !== ID.Duration && id !== ID.Void) info.push(...d.subarray(p, p + il + sl + sz)); p += il + sl + sz; }
   info.push(...f64(ID.Duration, x.lastTime + 33)); const infoEl = el(ID.Info, info), tracks = Array.from(x.tracks);
   const seekLen = 11 /* id+size */ + 0; const mkSeek = (a: number, b: number, c: number) => el(ID.SeekHead, [[ID.Info, a], [ID.Tracks, b], [ID.Cues, c]].flatMap(([id, pos]) => el(0x4dbb, [...el(0x53ab, idBytes(id)), ...uint(0x53ac, pos)])));
-  void seekLen; const sh = mkSeek(0, 0, 0).length, head = sh + infoEl.length + tracks.length, delta = head - x.firstCluster, media = blob.slice(x.firstCluster, x.end), cuePos = head + media.size;
+  void seekLen; const sh = mkSeek(0, 0, 0).length, head = sh + infoEl.length + tracks.length, delta = head - x.firstCluster, media: Blob[] = []; x.clusters.forEach((c, i) => { const end = x.clusters[i + 1]?.pos ?? x.end; if (c.sized || c.body - c.pos !== 12) media.push(blob.slice(c.pos, end)); else media.push(new Blob([new Uint8Array([...idBytes(ID.Cluster), ...size8(end - c.body)])]), blob.slice(c.body, end)); }); const cuePos = head + (x.end - x.firstCluster);
   const cues = el(ID.Cues, x.clusters.flatMap((c) => el(0xbb, [...uint(0xb3, c.time), ...el(0xb7, [...uint(0xf7, 1), ...uint(0xf1, c.pos + delta)])])));
   const total = cuePos + cues.length; const pre = new Uint8Array([...x.ebml, ...idBytes(ID.Segment), ...size8(total), ...mkSeek(sh, sh + infoEl.length, cuePos), ...infoEl, ...tracks]);
-  return new Blob([pre, media, new Uint8Array(cues)], { type: blob.type || 'video/webm' });
+  return new Blob([pre, ...media, new Uint8Array(cues)], { type: blob.type || 'video/webm' });
 }
